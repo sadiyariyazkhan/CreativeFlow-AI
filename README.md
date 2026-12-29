@@ -1,36 +1,109 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# CreativeFlow AI
+
+An AI-powered creative application for generating and editing images through natural-language prompts.
+
+## Version 1 – What We're Shipping
+
+- Chat-based creative interface.
+- Text-to-image generation using fal models.
+- Upload images for AI-powered editing.
+- Display generated images directly in the chat.
+- Loading indicators during generation.
+- Start a new creative session.
+
+## Version 2 – Future Improvements
+
+- Conversational follow-up questions.
+- Persistent conversation history.
+- Video generation when supported API access is available.
+- Multiple model selection.
+- Saved creative workflows.
+- User authentication and collaboration.
+
+## Tech Stack
+
+- Next.js
+- React
+- TypeScript
+- Tailwind CSS
+- fal JavaScript Client (`@fal-ai/client`)
+
+## Supported Models
+
+### Image Generation
+- `fal-ai/flux/schnell`
+- `fal-ai/flux/dev`
+- `google/nano-banana-2.1`
+- `openai/gpt-image-2`
+
+### Image Editing
+- `google/nano-banana-2.1/edit`
+- `openai/gpt-image-2/edit`
 
 ## Getting Started
 
-First, run the development server:
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/sadiyariyazkhan/CreativeFlow-AI.git
+cd CreativeFlow-AI
+```
+
+### 2. Install dependencies
+
+```bash
+npm install
+```
+
+### 3. Configure environment variables
+
+Create a `.env.local` file in the project root:
+
+```env
+FAL_KEY=your_fal_api_key
+```
+
+Never commit your API key or share it publicly.
+
+### 4. Run the development server
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000 in your browser.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## How to Use
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. Open CreativeFlow AI.
+2. Enter an image-generation prompt.
+3. Click Send.
+4. Wait for the generated image.
+5. To edit an existing image, upload it and describe the changes you want.
 
-## Learn More
+## Project Structure
 
-To learn more about Next.js, take a look at the following resources:
+```text
+creativeflow-ai/
+├── app/
+│   ├── api/
+│   │   ├── chat/
+│   │   │   └── route.ts
+│   │   └── fal/
+│   │       └── proxy/
+│   │           └── route.ts
+│   ├── page.tsx
+│   └── ...
+├── client.ts
+├── .gitignore
+├── package.json
+└── README.md
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Security
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The fal API key is stored in a server-side environment variable. The `.env.local` file is excluded from Git.
 
-## Deploy on Vercel
+## Project Goal
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+CreativeFlow AI aims to make AI-powered visual creation accessible through a simple conversational interface.
