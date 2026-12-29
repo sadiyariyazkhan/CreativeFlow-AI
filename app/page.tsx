@@ -1,69 +1,376 @@
-import Image from "next/image";
+
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
+type Artifact = {
+  url: string;
+  content_type?: string;
+  type?: string;
+};
+
+type Message = {
+  role: "user" | "assistant";
+  content: string;
+  artifacts?: Artifact[];
+  attachmentName?: string;
+  attachmentUrl?: string;
+  attachmentType?: string;
+};
 
 export default function Home() {
+  const [prompt, setPrompt] = useState("");
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const objectUrls = useRef<string[]>([]);
+
+  useEffect(() => {
+    return () => {
+      objectUrls.current.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, []);
+
+  const handleSend = async () => {
+    if ((!prompt.trim() && !selectedFile) || loading) return;
+
+    const userMessage = prompt.trim() || "Please process this attachment.";
+    const fileToSend = selectedFile;
+    const attachmentPreview = previewUrl;
+
+    setMessages((prev) => [
+      ...prev,
+      {
+        role: "user",
+        content: userMessage,
+        attachmentName: fileToSend?.name,
+        attachmentUrl: attachmentPreview || undefined,
+        attachmentType: fileToSend?.type,
+      },
+    ]);
+
+    setPrompt("");
+    setSelectedFile(null);
+    setPreviewUrl(null);
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+
+    setLoading(true);
+
+    try {
+      const formData = new FormData();
+      formData.append("prompt", userMessage);
+
+      if (conversationId) {
+        formData.append("conversationId", conversationId);
+      }
+
+      if (fileToSend) {
+        formData.append("file", fileToSend);
+      }
+
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        body: formData,
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Something went wrong.");
+      }
+
+      setConversationId(data.conversationId || null);
+
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          content: data.response || "Your creative request was processed.",
+          artifacts: data.artifacts || [],
+        },
+      ]);
+    } catch (error) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          content:
+            error instanceof Error
+              ? error.message
+              : "Unable to connect to CreativeFlow AI.",
+        },
+      ]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRemoveFile = () => {
+    setSelectedFile(null);
+    setPreviewUrl(null);
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
+  const handleNewCreation = () => {
+    setMessages([]);
+    setPrompt("");
+    setConversationId(null);
+    handleRemoveFile();
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0] || null;
+
+    setSelectedFile(file);
+
+    if (file) {
+      const url = URL.createObjectURL(file);
+      objectUrls.current.push(url);
+      setPreviewUrl(url);
+    } else {
+      setPreviewUrl(null);
+    }
+  };
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
+    <main className="h-screen overflow-hidden bg-[#0b0b12] text-white flex">
+
+      {/* Sidebar */}
+      <aside className="w-64 shrink-0 border-r border-white/10 p-6 hidden md:flex flex-col">
+        <h1 className="text-2xl font-bold text-purple-400">
+          CreativeFlow AI
+        </h1>
+
+        <button
+          onClick={handleNewCreation}
+          className="mt-10 rounded-xl bg-purple-600 px-4 py-3 text-left hover:bg-purple-700"
+        >
+          + New Creation
+        </button>
+
+        <p className="mt-8 text-sm text-gray-400">
+          Your creative workspace
+        </p>
+
+        <p className="mt-auto text-xs text-gray-500">
+          Powered by fal AI
+        </p>
+      </aside>
+
+      {/* Main Chat */}
+      <section className="flex min-w-0 flex-1 flex-col items-center px-4 md:px-6 py-3">
+
+        <div className="flex h-full min-h-0 w-full max-w-4xl flex-col">
+
+          {/* Header */}
+          <header className="shrink-0 text-center py-3">
+            <p className="text-xs text-purple-400 font-medium">
+              YOUR AI CREATIVE STUDIO
+            </p>
+
+            <h2 className="mt-2 text-2xl md:text-3xl font-bold">
+              Imagine it. Create it.
+            </h2>
+
+            <p className="mt-2 text-sm text-gray-400">
+              Turn your ideas into stunning images and videos with AI.
+            </p>
+          </header>
+
+          {/* Messages */}
+          <div className="flex-1 min-h-0 overflow-y-auto space-y-5 py-4">
+
+            {messages.length === 0 && (
+              <div className="text-center mt-12">
+                <h3 className="text-lg font-semibold">
+                  Start your creative journey
+                </h3>
+
+                <p className="mt-2 text-sm text-gray-500">
+                  Describe an image or video you want to create.
+                </p>
+              </div>
+            )}
+
+            {messages.map((message, index) => (
+              <div
+                key={index}
+                className={`flex ${
+                  message.role === "user"
+                    ? "justify-end"
+                    : "justify-start"
+                }`}
+              >
+                <div
+                  className={`max-w-[90%] md:max-w-[80%] rounded-2xl px-4 py-3 ${
+                    message.role === "user"
+                      ? "bg-purple-600"
+                      : "bg-[#1b1b28] border border-white/10"
+                  }`}
+                >
+                  <p className="text-xs text-purple-200 mb-2">
+                    {message.role === "user" ? "You" : "CreativeFlow AI"}
+                  </p>
+
+                  <p className="text-sm leading-6 whitespace-pre-wrap">
+                    {message.content}
+                  </p>
+
+                  {/* Uploaded Attachment */}
+                  {message.attachmentName && (
+                    <div className="mt-3">
+                      <p className="text-xs text-purple-200">
+                        📎 {message.attachmentName}
+                      </p>
+
+                      {message.attachmentUrl && (
+                        <div className="mt-2">
+                          {message.attachmentType?.startsWith("video/") ? (
+                            <video
+                              src={message.attachmentUrl}
+                              controls
+                              className="max-h-48 w-auto rounded-xl"
+                            />
+                          ) : (
+                            <img
+                              src={message.attachmentUrl}
+                              alt="Uploaded attachment"
+                              className="max-h-48 w-auto rounded-xl"
+                            />
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Generated Artifacts */}
+                  {message.artifacts?.map((artifact, artifactIndex) => {
+                    const isVideo =
+                      artifact.content_type?.startsWith("video/") ||
+                      artifact.type === "video";
+
+                    return (
+                      <div key={artifactIndex} className="mt-3">
+                        {isVideo ? (
+                          <video
+                            src={artifact.url}
+                            controls
+                            className="max-h-[480px] max-w-full rounded-xl"
+                          />
+                        ) : (
+                          <img
+                            src={artifact.url}
+                            alt="Generated creative"
+                            className="max-h-[480px] max-w-full rounded-xl object-contain"
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+
+            {loading && (
+              <div className="text-sm text-purple-300 animate-pulse">
+                CreativeFlow AI is thinking...
+              </div>
+            )}
+          </div>
+
+          {/* Compact Prompt and Upload Area */}
+          <div className="shrink-0 rounded-2xl border border-white/10 bg-[#15151f] p-3 shadow-lg">
+
+            {/* Selected File Preview */}
+            {selectedFile && (
+              <div className="mb-2">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs text-purple-300 truncate">
+                    Attached: {selectedFile.name}
+                  </p>
+
+                  <button
+                    onClick={handleRemoveFile}
+                    className="ml-3 text-xs text-red-400 hover:text-red-300"
+                  >
+                    Remove
+                  </button>
+                </div>
+
+                {previewUrl && (
+                  <div className="mt-2">
+                    {selectedFile.type.startsWith("video/") ? (
+                      <video
+                        src={previewUrl}
+                        controls
+                        className="max-h-24 w-auto rounded-lg"
+                      />
+                    ) : (
+                      <img
+                        src={previewUrl}
+                        alt="Selected image preview"
+                        className="max-h-24 w-auto rounded-lg"
+                      />
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <label className="text-xs text-gray-300">
+              Describe what you want to create
+            </label>
+
+            {/* File Upload */}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*,video/*"
+              onChange={handleFileChange}
+              className="mt-2 block w-full text-xs text-gray-300"
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+            {/* Prompt */}
+            <textarea
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  handleSend();
+                }
+              }}
+              placeholder="Describe your creative idea..."
+              className="mt-2 h-16 w-full resize-none rounded-lg bg-transparent px-1 py-2 text-sm text-white outline-none placeholder:text-gray-500"
+            />
+
+            {/* Send Button */}
+            <div className="mt-1 flex items-center justify-between">
+              <span className="text-xs text-gray-500">
+                Enter to send · Shift + Enter for new line
+              </span>
+
+              <button
+                onClick={handleSend}
+                disabled={(!prompt.trim() && !selectedFile) || loading}
+                className="rounded-lg bg-purple-600 px-5 py-2 text-sm font-medium hover:bg-purple-700 disabled:opacity-40"
+              >
+                {loading ? "Processing..." : "Send →"}
+              </button>
+            </div>
+          </div>
         </div>
-      </main>
-    </div>
+      </section>
+    </main>
   );
 }
