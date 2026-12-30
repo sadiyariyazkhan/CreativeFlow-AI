@@ -19,6 +19,7 @@ type Message = {
 };
 
 export default function Home() {
+  // CreativeFlow AI states
   const [prompt, setPrompt] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(false);
@@ -26,19 +27,82 @@ export default function Home() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
+  // Demo login states
+  const [authenticated, setAuthenticated] = useState(false);
+  const [checkingLogin, setCheckingLogin] = useState(true);
+  const [loginId, setLoginId] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [loginError, setLoginError] = useState("");
+  const [loginLoading, setLoginLoading] = useState(false);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
   const objectUrls = useRef<string[]>([]);
 
+  // Clean up attachment preview URLs
   useEffect(() => {
     return () => {
       objectUrls.current.forEach((url) => URL.revokeObjectURL(url));
     };
   }, []);
 
+  // Check existing login session
+  useEffect(() => {
+    fetch("/api/demo-login")
+      .then((response) => response.json())
+      .then((data) => {
+        setAuthenticated(data.authenticated === true);
+      })
+      .catch(() => {
+        setAuthenticated(false);
+      })
+      .finally(() => {
+        setCheckingLogin(false);
+      });
+  }, []);
+
+  // Handle demo login
+  const handleLogin = async () => {
+    setLoginError("");
+    setLoginLoading(true);
+
+    try {
+      const response = await fetch("/api/demo-login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          loginId,
+          password: loginPassword,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Login failed.");
+      }
+
+      setAuthenticated(true);
+      setLoginPassword("");
+    } catch (error) {
+      setLoginError(
+        error instanceof Error
+          ? error.message
+          : "Unable to log in."
+      );
+    } finally {
+      setLoginLoading(false);
+    }
+  };
+
+  // Handle sending creative prompts
   const handleSend = async () => {
     if ((!prompt.trim() && !selectedFile) || loading) return;
 
-    const userMessage = prompt.trim() || "Please process this attachment.";
+    const userMessage =
+      prompt.trim() || "Please process this attachment.";
+
     const fileToSend = selectedFile;
     const attachmentPreview = previewUrl;
 
@@ -65,6 +129,7 @@ export default function Home() {
 
     try {
       const formData = new FormData();
+
       formData.append("prompt", userMessage);
 
       if (conversationId) {
@@ -92,7 +157,9 @@ export default function Home() {
         ...prev,
         {
           role: "assistant",
-          content: data.response || "Your creative request was processed.",
+          content:
+            data.response ||
+            "Your creative request was processed.",
           artifacts: data.artifacts || [],
         },
       ]);
@@ -112,6 +179,7 @@ export default function Home() {
     }
   };
 
+  // Remove selected attachment
   const handleRemoveFile = () => {
     setSelectedFile(null);
     setPreviewUrl(null);
@@ -121,6 +189,7 @@ export default function Home() {
     }
   };
 
+  // Start a new creation
   const handleNewCreation = () => {
     setMessages([]);
     setPrompt("");
@@ -128,7 +197,10 @@ export default function Home() {
     handleRemoveFile();
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Handle file selection
+  const handleFileChange = (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
     const file = e.target.files?.[0] || null;
 
     setSelectedFile(file);
@@ -142,6 +214,81 @@ export default function Home() {
     }
   };
 
+  // Show loading screen while checking login
+  if (checkingLogin) {
+    return (
+      <main className="min-h-screen bg-[#0b0b12] text-white flex items-center justify-center">
+        <p className="text-purple-300">
+          Checking login...
+        </p>
+      </main>
+    );
+  }
+
+  // Show login screen if user is not authenticated
+  if (!authenticated) {
+    return (
+      <main className="min-h-screen bg-[#0b0b12] text-white flex items-center justify-center px-4">
+        <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#15151f] p-8 shadow-xl">
+          <h1 className="text-3xl font-bold text-purple-400 text-center">
+            CreativeFlow AI
+          </h1>
+
+          <p className="mt-3 text-center text-gray-400">
+            Sign in to your creative workspace
+          </p>
+
+          <form
+            className="mt-8 space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleLogin();
+            }}
+          >
+            <input
+              type="text"
+              value={loginId}
+              onChange={(e) => setLoginId(e.target.value)}
+              placeholder="Login ID"
+              autoComplete="username"
+              required
+              className="w-full rounded-lg border border-white/10 bg-[#0b0b12] p-3 text-white outline-none"
+            />
+
+            <input
+              type="password"
+              value={loginPassword}
+              onChange={(e) => setLoginPassword(e.target.value)}
+              placeholder="Password"
+              autoComplete="current-password"
+              required
+              className="w-full rounded-lg border border-white/10 bg-[#0b0b12] p-3 text-white outline-none"
+            />
+
+            {loginError && (
+              <p className="text-sm text-red-400">
+                {loginError}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={loginLoading}
+              className="w-full rounded-lg bg-purple-600 p-3 font-medium hover:bg-purple-700 disabled:opacity-50"
+            >
+              {loginLoading ? "Signing in..." : "Sign In"}
+            </button>
+          </form>
+
+          <p className="mt-6 text-center text-xs text-gray-500">
+            Powered by CreativeFlow AI
+          </p>
+        </div>
+      </main>
+    );
+  }
+
+  // Main CreativeFlow AI interface
   return (
     <main className="h-screen overflow-hidden bg-[#0b0b12] text-white flex">
 
@@ -219,7 +366,9 @@ export default function Home() {
                   }`}
                 >
                   <p className="text-xs text-purple-200 mb-2">
-                    {message.role === "user" ? "You" : "CreativeFlow AI"}
+                    {message.role === "user"
+                      ? "You"
+                      : "CreativeFlow AI"}
                   </p>
 
                   <p className="text-sm leading-6 whitespace-pre-wrap">
@@ -254,29 +403,34 @@ export default function Home() {
                   )}
 
                   {/* Generated Artifacts */}
-                  {message.artifacts?.map((artifact, artifactIndex) => {
-                    const isVideo =
-                      artifact.content_type?.startsWith("video/") ||
-                      artifact.type === "video";
+                  {message.artifacts?.map(
+                    (artifact, artifactIndex) => {
+                      const isVideo =
+                        artifact.content_type?.startsWith("video/") ||
+                        artifact.type === "video";
 
-                    return (
-                      <div key={artifactIndex} className="mt-3">
-                        {isVideo ? (
-                          <video
-                            src={artifact.url}
-                            controls
-                            className="max-h-[480px] max-w-full rounded-xl"
-                          />
-                        ) : (
-                          <img
-                            src={artifact.url}
-                            alt="Generated creative"
-                            className="max-h-[480px] max-w-full rounded-xl object-contain"
-                          />
-                        )}
-                      </div>
-                    );
-                  })}
+                      return (
+                        <div
+                          key={artifactIndex}
+                          className="mt-3"
+                        >
+                          {isVideo ? (
+                            <video
+                              src={artifact.url}
+                              controls
+                              className="max-h-[480px] max-w-full rounded-xl"
+                            />
+                          ) : (
+                            <img
+                              src={artifact.url}
+                              alt="Generated creative"
+                              className="max-h-[480px] max-w-full rounded-xl object-contain"
+                            />
+                          )}
+                        </div>
+                      );
+                    }
+                  )}
                 </div>
               </div>
             ))}
@@ -288,7 +442,7 @@ export default function Home() {
             )}
           </div>
 
-          {/* Compact Prompt and Upload Area */}
+          {/* Prompt and Upload Area */}
           <div className="shrink-0 rounded-2xl border border-white/10 bg-[#15151f] p-3 shadow-lg">
 
             {/* Selected File Preview */}
